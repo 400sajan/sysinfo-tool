@@ -5,7 +5,7 @@ A tiny Bash tool that prints a quick summary of your Linux system.
 ## Install
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/sysinfo-tool.git
+git clone https://github.com/400sajan/sysinfo-tool.git
 cd sysinfo-tool
 sudo ./install.sh        # or: sudo make install
 ```
