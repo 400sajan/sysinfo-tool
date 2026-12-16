@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# sysinfo - quick system summary for Linux
+set -euo pipefail
+
+VERSION="1.0.0"
+
+usage() {
+  cat <<USAGE
+sysinfo $VERSION - quick Linux system summary
+
+Usage: sysinfo [options]
+
+Options:
+  -a, --all       Show everything (default)
+  -c, --cpu       Show CPU info
+  -m, --memory    Show memory usage
+  -d, --disk      Show disk usage
+  -n, --network   Show IP addresses
+  -j, --json      Output as JSON
+  -v, --version   Show version
+  -h, --help      Show this help
+USAGE
+}
+
+cpu_model()  { grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs || echo "unknown"; }
+cpu_cores()  { nproc 2>/dev/null || echo "?"; }
+load_avg()   { cut -d' ' -f1-3 /proc/loadavg; }
+mem_used()   { free -h | awk '/^Mem:/ {print $3 " / " $2}'; }
+disk_root()  { df -h / | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}'; }
+host_name()  { hostname; }
+os_name()    { (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-Linux}") || uname -s; }
+kernel()     { uname -r; }
+uptime_str() { uptime -p 2>/dev/null || echo "unknown"; }
+ips()        { hostname -I 2>/dev/null | xargs || echo "unknown"; }
+
+show_cpu()     { echo "CPU:      $(cpu_model) ($(cpu_cores) cores)"; echo "Load:     $(load_avg)"; }
+show_memory()  { echo "Memory:   $(mem_used)"; }
+show_disk()    { echo "Disk (/): $(disk_root)"; }
+show_network() { echo "IP:       $(ips)"; }
+
+show_all() {
+  echo "Host:     $(host_name)"
+  echo "OS:       $(os_name)"
+  echo "Kernel:   $(kernel)"
+  echo "Uptime:   $(uptime_str)"
+  show_cpu; show_memory; show_disk; show_network
+}
+
+show_json() {
+  printf '{\n'
+  printf '  "host": "%s",\n'   "$(host_name)"
+  printf '  "os": "%s",\n'     "$(os_name)"
+  printf '  "kernel": "%s",\n' "$(kernel)"
+  printf '  "cpu": "%s",\n'    "$(cpu_model)"
+  printf '  "cores": %s,\n'    "$(cpu_cores)"
+  printf '  "memory": "%s",\n' "$(mem_used)"
+  printf '  "disk": "%s"\n'    "$(disk_root)"
+  printf '}\n'
+}
+
+[ $# -eq 0 ] && { show_all; exit 0; }
+
+for arg in "$@"; do
+  case "$arg" in
+    -a|--all)     show_all ;;
+    -c|--cpu)     show_cpu ;;
+    -m|--memory)  show_memory ;;
+    -d|--disk)    show_disk ;;
+    -n|--network) show_network ;;
+    -j|--json)    show_json ;;
+    -v|--version) echo "sysinfo $VERSION" ;;
+    -h|--help)    usage ;;
+    *) echo "Unknown option: $arg" >&2; usage >&2; exit 1 ;;
+  esac
+done
